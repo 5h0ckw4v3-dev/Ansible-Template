@@ -21,6 +21,10 @@ This playbook creates users with SSH keys and disables root login over SSH.
      ```bash
      ssh ansible@IP_DEL_SERVIDOR
      ```
+   - And you need ssh-copy-id
+    ```bash
+    ssh-copy-id ansible@192.168.245.131
+    ```
 
 3. SSH public key:
    - Generate on the control machine if you don't have one:
