@@ -1,0 +1,63 @@
+---
+- name: Create users and disable root SSH login
+  hosts: servers
+  become: true
+
+  vars:
+    ansible_become_flags: "-n"
+
+  vars_prompt:
+    - name: ssh_public_key
+      prompt: "Paste the SSH public key to install for all users"
+      private: no
+
+  vars_files:
+    - vars.yml
+
+  tasks:
+    - name: Ensure at least one user is defined
+      assert:
+        that:
+          - users | length > 0
+        fail_msg: "At least one user must be defined to avoid lockout"
+
+    - name: Ensure users exist
+      user:
+        name: "{{ item.name }}"
+        groups: "{{ item.groups | default(omit) }}"
+        shell: /bin/bash
+        create_home: true
+      loop: "{{ users }}"
+
+    - name: Set authorized SSH key for users
+      authorized_key:
+        user: "{{ item.name }}"
+        key: "{{ ssh_public_key }}"
+      loop: "{{ users }}"
+
+    - name: Allow sudo without password for sudo group
+      copy:
+        dest: /etc/sudoers.d/99-sudo-nopasswd
+        content: "%sudo ALL=(ALL) NOPASSWD:ALL\n"
+        owner: root
+        group: root
+        mode: "0440"
+
+    - name: Disable root SSH login
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?PermitRootLogin'
+        line: 'PermitRootLogin no'
+        validate: 'sshd -t -f %s'
+
+    - name: Disable password authentication
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?PasswordAuthentication'
+        line: 'PasswordAuthentication no'
+        validate: 'sshd -t -f %s'
+
+    - name: Restart SSH service
+      service:
+        name: ssh
+        state: restarted

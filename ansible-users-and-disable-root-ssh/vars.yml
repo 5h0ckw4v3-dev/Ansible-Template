@@ -1,0 +1,6 @@
+users:
+  - name: deploy
+    groups: sudo
+
+  - name: admin
+    groups: sudo
